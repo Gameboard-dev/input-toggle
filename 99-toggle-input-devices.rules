@@ -1,0 +1,36 @@
+# /etc/udev/rules.d/99-toggle-input-devices.rules
+
+# Triggers the toggle script whenever a USB input device is added or removed.
+# Two separate rules are needed because add and remove events require different
+# dispatch mechanisms:
+
+# DEVICE ADDED --------------------------------------------------------------------------------
+#
+#   Delegates execution to systemd via SYSTEMD_WANTS for unrestricted permissions.
+#
+#   TAG+="systemd"           Hands the event to systemd rather than running
+#                            the script directly from udev. This gives the
+#                            script an unrestricted execution environment.
+#
+#   ENV{SYSTEMD_WANTS}+=...  Starts the named service in response to the event.
+#                            SYSTEMD_WANTS only works on add events — systemd
+#                            has no equivalent mechanism for device removal.
+#
+# --------------------------------------------------------------------------------------------
+ACTION=="add",    SUBSYSTEM=="input", TAG+="systemd", ENV{SYSTEMD_WANTS}+="toggle-input-devices.service"
+
+# DEVICE REMOVED -----------------------------------------------------------------------------
+#
+#   Executes directly from udev.
+#  
+#   RUN+=...                   Executes the script directly from udev on removal.
+#                              This is safe here because the script operates
+#                              entirely via /sys/class/input/ (sysfs) and requires
+#                              no display, no X11, and no user session — the
+#                              restricted udev execution environment is sufficient.
+#  
+#   SUBSYSTEM=="input"         Matches only input devices (keyboards, mice, etc),
+#                              not all USB events (storage, audio, etc).
+#
+# --------------------------------------------------------------------------------------------
+ACTION=="remove", SUBSYSTEM=="input", RUN+="/bin/bash /usr/local/bin/toggle-input-devices.sh"

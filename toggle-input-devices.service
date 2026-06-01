@@ -1,0 +1,32 @@
+[Unit]
+Description=Disable integrated keyboard and touchpad when external USB equivalents are connected
+
+# systemd-udev-settle.service waits until udev has finished processing all
+# pending device events, ensuring input devices are *fully registered in sysfs*
+# BEFORE the script scans /sys/class/input/. Without this, the script may run
+# before the triggering device appears in sysfs and fail to detect it.
+After=systemd-udev-settle.service
+
+[Service]
+# oneshot tells systemd this service runs a single task and exits, rather than
+# staying alive as a long-running daemon. systemd waits for the process to
+# finish before marking the service as complete.
+Type=oneshot
+
+# Writing to /sys/class/input/inputN/inhibited requires root. The script does
+# not interact with any display server or user session, so running as root
+# carries no additional risk here.
+User=root
+
+ExecStart=/usr/local/bin/toggle-input-devices.sh
+
+# Do not restart on failure — udev triggers this service on every plug/unplug
+# event, so a failed run will be retried naturally on the next device event.
+Restart=no
+
+[Install]
+# multi-user.target is the standard systemd target for a fully booted system
+# with networking but without a graphical session. Registering here ensures
+# the service is available as soon as the system is operational, including
+# before any user logs in.
+WantedBy=multi-user.target
